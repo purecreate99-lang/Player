@@ -213,7 +213,21 @@ func RegisterRoutes(bot *td.Client, cancelCleanup func(int64)) {
 	http.HandleFunc("/api/share", func(w http.ResponseWriter, r *http.Request) { prepareShareHandler(bot, w, r) })
 
 	log.Info("[WebApp] Web App routes registered successfully")
-	go http.ListenAndServe("0.0.0.0:"+config.Port, nil)
+
+	// Start the HTTP server in a goroutine and report startup/runtime errors.
+	addr := "0.0.0.0:" + config.Port
+	server := &http.Server{
+		Addr:              addr,
+		Handler:           http.DefaultServeMux,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	go func() {
+		log.Info("[WebApp] HTTP server starting", "addr", addr)
+		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Error("[WebApp] HTTP server stopped", "addr", addr, "error", err)
+		}
+	}()
 }
 
 func searchHandler(w http.ResponseWriter, r *http.Request) {
